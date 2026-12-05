@@ -65,10 +65,6 @@ FocusScope {
             message = "Tasks changed. Review this range and save again.";
         }
     }
-    Keys.onEscapePressed: event => {
-        root.cancelRequested();
-        event.accepted = true;
-    }
 
     SharedText {
         id: heading
@@ -81,20 +77,28 @@ FocusScope {
     IconButton {
         id: cancel
         anchors.right: parent.right
+        y: (heading.height - height) / 2
         glyph: "close"
         actionName: "Cancel goal editing"
         onClicked: root.cancelRequested()
     }
     Controls.ScrollView {
+        id: fieldsScroll
         anchors.top: heading.bottom
         anchors.bottom: submitButton.top
         anchors.bottomMargin: Theme.calendarGap
         width: parent.width
-        contentWidth: availableWidth
+        contentWidth: Math.max(0, fieldsScroll.width - fieldsScroll.leftPadding
+                               - fieldsScroll.rightPadding - Theme.scrollBarGutter)
         Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
+        Controls.ScrollBar.vertical: HazeScrollBar {
+            x: fieldsScroll.width - width
+            y: fieldsScroll.topPadding
+            height: fieldsScroll.availableHeight
+        }
         clip: true
         Column {
-            width: parent.width
+            width: fieldsScroll.contentWidth
             spacing: Theme.calendarGap
             SharedText {
                 width: parent.width
@@ -198,7 +202,7 @@ FocusScope {
                     id: colorInput
                     width: parent.width
                     Accessible.name: "Goal hex color"
-                    placeholderText: "#9D00FF"
+                    placeholderText: Theme.accentPrimary.toString().toUpperCase()
                     validator: RegularExpressionValidator {
                         regularExpression: /#[0-9a-fA-F]{6}/
                     }

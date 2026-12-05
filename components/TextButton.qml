@@ -31,15 +31,13 @@ T.Button {
         horizontalAlignment: Text.AlignHCenter
     }
 
-    background: Rectangle {
+    background: GlassSurface {
         radius: Theme.controlRadius
-        color: root.down ? Theme.buttonPressed : root.hovered ? Theme.buttonHover :
-                                                                Theme.buttonBackground
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.hoverFeedbackDuration
-            }
-        }
+        fillColor: Theme.buttonBackground
+        hoverColor: Theme.buttonHover
+        pressedColor: Theme.buttonPressed
+        hovered: root.hovered
+        pressed: root.down
+        focused: root.visualFocus
     }
 }

@@ -12,17 +12,18 @@ Controls.TextField {
     font.pixelSize: Theme.inputFontSize
     color: Theme.calendarText
     placeholderTextColor: Theme.calendarMutedText
-    selectionColor: Theme.accentPrimary
-    selectedTextColor: Theme.textPrimary
+    selectionColor: Theme.selectionSurface
+    selectedTextColor: Theme.calendarText
     selectByMouse: true
     HoverHandler {
         enabled: root.enabled
         cursorShape: Qt.IBeamCursor
         blocking: false
     }
-    background: Rectangle {
-        color: Theme.calendarSurface
+    background: GlassSurface {
+        fillColor: Theme.denseSurface
         radius: Theme.inputRadius
-        border.color: root.activeFocus ? Theme.accentPrimary : Theme.calendarSeparator
+        focused: root.activeFocus
+        raised: false
     }
 }

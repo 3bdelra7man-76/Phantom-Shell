@@ -14,8 +14,14 @@ Rectangle {
     implicitHeight: Math.max(minimumHeight, contentContainer.childrenRect.height + verticalPadding
                              * 2)
     radius: height / 2
-    color: Theme.surfaceBackground
+    color: "transparent"
     antialiasing: true
+
+    GlassSurface {
+        anchors.fill: parent
+        radius: root.radius
+        fillColor: Theme.panelBackground
+    }
 
     Item {
         id: contentContainer

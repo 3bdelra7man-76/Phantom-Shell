@@ -11,4 +11,6 @@ Singleton {
     // Empty uses the platform's default screen. Otherwise use e.g. "eDP-1".
     property string screenName: ""
     property int progressRefreshInterval: 1000
+    // Unsupported compositors retain the same readable tinted material.
+    property bool backgroundBlurEnabled: true
 }

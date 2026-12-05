@@ -25,6 +25,7 @@ PanelWindow {
     focusable: false
     exclusionMode: ExclusionMode.Ignore
     mask: Region {}
+    // A frame has screen-sized bounds: never request backdrop blur on it.
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "qp-frame"
 

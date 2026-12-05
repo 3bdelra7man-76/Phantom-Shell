@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQml.Models
 import qs.components
 import qs.core
 import qs.services
@@ -22,8 +23,64 @@ FocusScope {
     signal editGoalRequested(string goalId)
     signal deleteGoalRequested(string goalId)
     readonly property alias taskList: list
+    property list<string> _entryKeys: []
+    onEntriesChanged: Qt.callLater(syncEntries)
+    Component.onCompleted: syncEntries()
+    ListModel {
+        id: agendaModel
+    }
+
+    function syncEntries(): void {
+        // Stable delegates let a model change animate its checkbox in place.
+        const keys = _entryKeys.slice();
+        const wanted = new Set(entries.map(e => e.kind + ":" + (e.kind === "task" ? e.id :
+                                                                                    e.goalId)));
+        // Remove missing IDs first so deleting one task doesn't move every row
+        // that follows it. Ordinary completion updates only set changed roles.
+        for (let i = keys.length - 1; i >= 0; --i) {
+            if (!wanted.has(keys[i])) {
+                agendaModel.remove(i);
+                keys.splice(i, 1);
+            }
+        }
+        for (let i = 0; i < entries.length; ++i) {
+            const e = entries[i];
+            const key = e.kind + ":" + (e.kind === "task" ? e.id : e.goalId);
+            const row = {
+                entryKey: key,
+                kind: e.kind,
+                goalId: e.goalId,
+                id: e.id || "",
+                name: e.name || "",
+                color: e.color || "",
+                day: e.day || 0,
+                duration: e.duration || 0,
+                done: e.done || 0,
+                total: e.total || 0,
+                text: e.text || "",
+                completed: e.completed === true
+            };
+            const previous = keys.indexOf(key, i);
+            if (previous < 0) {
+                agendaModel.insert(i, row);
+                keys.splice(i, 0, key);
+            } else {
+                if (previous !== i) {
+                    agendaModel.move(previous, i, 1);
+                    keys.splice(i, 0, keys.splice(previous, 1)[0]);
+                }
+                agendaModel.set(i, row);
+            }
+        }
+        if (agendaModel.count > entries.length)
+            agendaModel.remove(entries.length, agendaModel.count - entries.length);
+        _entryKeys = keys.slice(0, entries.length);
+    }
     onSelectedDateChanged: {
         resetDrafts();
+        agendaModel.clear();
+        _entryKeys = [];
+        Qt.callLater(syncEntries);
         list.positionViewAtBeginning();
     }
     function resetDrafts(): void {
@@ -54,6 +111,7 @@ FocusScope {
     function restoreAddFocus(): void {
         if (!_addFocusGoalId || !visible || !enabled)
             return;
+        syncEntries();
         const index = entries.findIndex(e => e.kind === "add" && e.goalId === _addFocusGoalId);
         if (index < 0)
             return;
@@ -71,7 +129,7 @@ FocusScope {
     SharedText {
         id: heading
         width: parent.width
-        height: Theme.calendarHeaderHeight
+        height: Theme.calendarAgendaHeaderHeight
         text: Qt.formatDate(Dates.parse(root.selectedDate), "dddd, d MMMM")
         color: Theme.calendarText
         font.pixelSize: Theme.titleFontSize
@@ -81,15 +139,18 @@ FocusScope {
         id: list
         anchors.top: heading.bottom
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.calendarAgendaBottomPadding
         width: parent.width
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: root.entries
+        model: agendaModel
         cacheBuffer: Theme.calendarTaskHeight * 2
         reuseItems: true
+        Controls.ScrollBar.vertical: HazeScrollBar {}
         delegate: Loader {
             id: entry
-            required property var modelData
+            required property var model
+            readonly property var modelData: model
             property bool pooled: false
             active: !pooled
             ListView.onPooled: pooled = true
@@ -99,41 +160,56 @@ FocusScope {
                     Qt.callLater(root.restoreAddFocus);
             }
             width: ListView.view.width
-            height: modelData.kind === "goal" ? Theme.calendarGoalHeaderHeight : modelData.kind
-                                                === "add" ? Theme.calendarTaskAddHeight :
-                                                            Theme.calendarTaskHeight
+            height: {
+                if (modelData.kind === "goal") {
+                    const card = item as Item;
+                    return card ? card.implicitHeight : Theme.calendarGoalHeaderHeight;
+                }
+                return modelData.kind === "add" ? Theme.calendarTaskAddHeight
+                                                  + Theme.calendarGoalInputGap :
+                                                  Theme.calendarTaskHeight;
+            }
             sourceComponent: modelData.kind === "goal" ? goalHeader : modelData.kind === "add"
                                                          ? taskInput : taskRow
 
             Component {
                 id: goalHeader
                 Item {
-                    Rectangle {
+                    implicitHeight: Math.max(Theme.calendarGoalHeaderHeight, summary.y
+                                             + summary.implicitHeight + Theme.calendarRowPadding)
+                    GlassSurface {
                         anchors.fill: parent
                         radius: Theme.calendarSurfaceRadius
-                        color: Theme.calendarSurface
+                        fillColor: Theme.raisedSurface
+                        raised: false
                     }
                     Rectangle {
                         x: Theme.calendarRowPadding
-                        y: Theme.calendarRowPadding
+                        y: Theme.calendarRowPadding + (Theme.calendarActionSize - width) / 2
                         width: Theme.calendarColorDotSize
                         height: width
                         radius: width / 2
                         color: entry.modelData.color
                     }
                     SharedText {
+                        id: goalName
                         x: Theme.calendarRowPadding * 2 + Theme.calendarColorDotSize
-                        y: Theme.calendarRowPadding / 2
+                        y: Theme.calendarRowPadding
+                        height: Math.max(Theme.calendarActionSize, implicitHeight)
                         width: Math.max(0, edit.x - x - Theme.calendarGap)
                         text: entry.modelData.name
                         color: Theme.calendarText
+                        font.pixelSize: Theme.calendarFontSize
                         font.weight: Font.Medium
                         elide: Text.ElideRight
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
                     }
                     SharedText {
-                        x: Theme.calendarRowPadding
-                        y: Theme.calendarGoalHeaderHeight / 2
-                        width: parent.width - x * 2
+                        id: summary
+                        x: Theme.calendarRowPadding * 2 + Theme.calendarColorDotSize
+                        y: goalName.y + goalName.height
+                        width: parent.width - x - Theme.calendarRowPadding
                         font.pixelSize: Theme.timelineFontSize
                         color: Theme.calendarMutedText
                         text: "Day " + entry.modelData.day + " of " + entry.modelData.duration
@@ -142,7 +218,8 @@ FocusScope {
                     }
                     IconButton {
                         id: edit
-                        x: parent.width - width * 2 - Theme.calendarRowPadding
+                        x: parent.width - width * 2 - Theme.calendarRowPadding - Theme.controlGap
+                        y: Theme.calendarRowPadding
                         width: Theme.calendarActionSize
                         height: width
                         glyph: "edit"
@@ -152,6 +229,7 @@ FocusScope {
                     IconButton {
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.calendarRowPadding
+                        y: Theme.calendarRowPadding
                         width: Theme.calendarActionSize
                         height: width
                         glyph: "delete"
@@ -175,7 +253,6 @@ FocusScope {
                         root.editingTaskId = taskId;
                     }
                     onSaveRequested: root.saveEdit()
-                    onCancelRequested: root.cancelEdit()
                     onToggleRequested: {
                         root.cancelEdit();
                         root.store.toggleTask(taskId);
@@ -191,8 +268,9 @@ FocusScope {
                 FocusScope {
                     SharedTextField {
                         id: input
+                        y: Theme.calendarGoalInputGap
                         x: Theme.calendarRowPadding
-                        width: parent.width - x * 2
+                        width: parent.width - x - Theme.calendarRowPadding
                         rightPadding: Theme.calendarActionSize + Theme.inputPadding
                         text: root.addDrafts[entry.modelData.goalId] || ""
                         placeholderText: "Add a task to this day…"
@@ -206,6 +284,7 @@ FocusScope {
                         onAccepted: root.addTask(entry.modelData.goalId)
                     }
                     IconButton {
+                        y: input.y
                         anchors.right: input.right
                         width: Theme.calendarActionSize
                         height: Theme.inputHeight
@@ -217,7 +296,6 @@ FocusScope {
                 }
             }
         }
-        Controls.ScrollBar.vertical: Controls.ScrollBar {}
         SharedText {
             anchors.centerIn: parent
             width: parent.width - Theme.calendarGap * 2

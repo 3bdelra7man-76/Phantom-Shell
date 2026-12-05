@@ -1,5 +1,15 @@
 # QP conventions
 
+- Violet Haze is the shared identity: deep background #080B12, ink surface
+  #171127, deep violet #372064, accent #9665E8, lavender #C0A5EF, orchid
+  #B65AA6, occasional icy #A9CCF5/warm #E9D7AE, text #F2EDF9/#B8AFC9.
+  Use semantic Theme roles rather than literal colors in feature components.
+  HazeBackdrop/HazeCloud provide static vector lighting, GlassSurface provides
+  shallow shaded faces/rims/contact shadows, and HazeScrollBar styles scrolling.
+  Share Theme.surfaceRimLighting/surfaceFaceLighting brushes across tile faces;
+  avoid rebuilding per-delegate gradients or adding shader layers to delegates.
+  Keep dense surfaces readable without native blur. No per-row/tile blur or
+  animated ambient lighting. Text/icons stay sharp and album colors stay intact.
 - Target Quickshell 0.3.2 / Qt 6.12. Consult matching official docs and installed
   `.qmltypes` before adding unfamiliar APIs. Read README for setup and behavior.
 - Keep `shell.qml` minimal. Screen/window/input regions belong in `IslandWindow`;
@@ -17,6 +27,10 @@
 - Keep the minute clock local to DateTimeHeader. This replaces DateTimeNotch so
   one independent Notch surface can grow around header and music. Shared visuals
   (artwork, ring, timeline, buttons/text) must not import Spotify or MPRIS.
+- DateTimeHeader grows its real font metrics by calendarHeaderFontIncrease only
+  for calendarReveal. Compact TextMetrics stay independent of that animation so
+  the notch never chases a shrinking header width on close. Keep fractional
+  centering and uniform font proportions; do not stretch the header with a transform.
 - ExpandedMusicPanel receives explicit data/capabilities and emits action signals.
   Island routes commands to SpotifyService. The panel has exactly three controls:
   Previous, Play/Pause, Next. The service retains native stop() without a button.
@@ -47,25 +61,41 @@
   centerlines by half the stroke width to keep the full frame visible. Never bind
   the outer frame/opening span to reveal. Compact pill gap is measured from the
   body, excluding shoulder tips; check its rounded upper edge for overlap.
-  ScreenFrameContour shares the rounded desktop opening between the opaque black
+  ScreenFrameContour shares the rounded desktop opening between the opaque dark
   fill and colored outline. Outer corners stay square/flush; screenFrameInnerRadius
   rounds the inner opening. Offset the stroke into the black fill with matching
-  corner centers/inner edges. Check all four black silhouettes with the outline
+  corner centers/inner edges. Check all four opaque silhouettes with the outline
   hidden; tinted corner strokes alone do not round the opaque fill.
 - Island.activePanel (empty/music/calendar) is the interaction source of truth.
-  Only music expands the notch; CalendarWindow is a separate centered surface on
-  IslandWindow's screen. CalendarOpen is derived; never add a second independent
-  open flag or a standalone checklist/task store. One reveal still drives the
-  notch and SINGLE migrating SpotifyWidget. Preserve reversible bindings and tuned
-  music/geometry/timing. Hidden or transitioning controls must not accept input.
-  The fixed canvas/frame opening is sized for music only, independent of activePanel.
-- CalendarWindow owns centered sizing (70% width / 45% height, bounded by screen
-  margins), rounded input mask, local fade and OnDemand keyboard policy. Keep the
-  window's native dimensions fixed during fades. CalendarPanel owns selected date,
-  month navigation and editor coordination; its month is derived from selection.
-  At small sizes stack grid/details and scroll content; header/status remain fixed.
-  Give layout dimensions one owner; never measure parent height from children
-  whose height refers back to the parent, including transient responsive changes.
+  Both panels grow from ONE top-attached, independently centered Notch. Keep the
+  shared clock visible. There is no separate CalendarWindow or calendar pill
+  button. IpcHandler target calendar exposes toggle(); route every request through
+  Island.toggleCalendar, including compositor shortcuts while an editor has focus.
+  _lastPanel retains content only for closing. Behaviors retarget local width,
+  height and reveal from their current values; do not add timer choreography.
+  Keep geometry Behaviors enabled: a guard bound to expanded/reveal can update
+  after the first target assignment and skip the opening size animation. Verify
+  intermediate width/height samples as well as completion time.
+  Preserve the single migrating SpotifyWidget and its single progress timer.
+- Keep the native canvas and static frame opening at the maximum music/calendar
+  extent, independent of activePanel. Calendar width is a preferred body width
+  (75% of screen); clamp the complete silhouette including shoulders to margins.
+  Height is 50% including the clock, clamped to the display. Keep music tuning.
+  Incubate CalendarPanel asynchronously on first request and retain it for warm
+  opens. Its layout uses final calendar dimensions, never animated row/grid sizes.
+  Only the navigation header tracks the current viewport width, keeping its
+  labels/actions inside the growing surface without relaying out the grid.
+  ClippingRectangle matches the live solid body's lower corners; geometry readiness
+  drives content opacity and hidden/transitioning controls stay disabled.
+- CalendarPanel owns selected date/month navigation and editor coordination.
+  At small sizes stack grid/details with scrolling; keep navigation fixed. Remove
+  permanent explanatory footers; transient save status belongs in the header and
+  errors can use a dedicated footer. Layout dimensions have one owner. Never
+  measure parent height from children whose height refers back to that parent.
+  Side-by-side details intersect MonthGrid.tileAreaTop/tileAreaHeight with the
+  scroll viewport, excluding weekday headings and matching visible tile bounds.
+  Keep Save in that visible area even when the grid itself scrolls. Keep the six-week grid baseline.
+  A stacked layout keeps its own bounded agenda below the grid.
 - CalendarStore owns native goal/task models, stable IDs, strict validation and
   versioned calendar.json under Quickshell.dataDir. Tasks belong to goal ID + local
   YYYY-MM-DD date. Gate edits on ready. Use plain JS snapshots for JSON; direct
@@ -90,14 +120,26 @@
   editors; scrolling must never attach a draft to another task. CalendarTaskRow
   uses a lazy editor/full-title tooltip, fixed checkbox/action columns and flexible
   elided text. Completed text is gray/struck through with a purple checkmark.
-  Escape cancels an active editor first, then dismisses the calendar.
+  DayAgenda reconciles a local presentation ListModel by task/goal IDs; toggling
+  must update an existing delegate so its checkbox animation can reverse. The
+  store remains the only completion/persistence owner. Clear presentation rows
+  on date changes, not on ordinary edits. Goal names may wrap to two lines;
+  derive header height from text and keep calendarGoalInputGap above add fields.
+- TaskCheckbox is a circular presentation over TextButton: model-bound completed,
+  a stable hit area, and one reversible 150 ms fill/checkmark transition. A freshly
+  loaded/recycled row shows its committed state immediately, without stale animation.
+- A single Escape dismisses the calendar, including active editors. Use the
+  Island window Shortcut plus CalendarPanel Keys fallback/shared dismiss signal;
+  child editors must not consume Escape to cancel only a draft. Drafts are discarded
+  after closing, while committed asynchronous saves continue in CalendarStore.
 - Every enabled button inherits a nonblocking pointing-hand HoverHandler from
   TextButton, including IconButton. Custom triggers must set the same cursor.
   SharedTextField keeps an I-beam; PlaybackTimeline keeps its horizontal drag
   cursor. Hover handlers must not steal clicks, selection or drag grabs.
-- Only CalendarWindow requests WlrKeyboardFocus.OnDemand; release with None on
-  close or music switch. No Exclusive focus. On Niri click inside the calendar to
-  focus its native window; QML forceActiveFocus selects the editor within it.
+- IslandWindow requests WlrKeyboardFocus.OnDemand for active/closing calendar;
+  calendarKeyboardActive retains it through the close animation, then uses None.
+  Switching to music uses None immediately. No Exclusive focus. Niri needs a
+  click inside the island for native focus; QML forceActiveFocus selects its editor.
 - Keep one periodic 1Hz progress Timer in Island for both presentation states,
   stopped when hidden/paused/unsupported. Quickshell position/length are seconds.
   Emit documented positionChanged() for local extrapolation; no command/D-Bus
@@ -119,8 +161,21 @@
   cutouts and the unused strip click-through. Add corresponding regions for new
   interactive widgets. The only intentional full-screen input surface is the
   catcher while open. Preserve the keyboard policy above and no work reservation.
-  Calendar trigger hit coordinates must bind to explicit ancestor/Row coordinates: a plain
-  mapToItem() call does not track animated ancestor geometry for native masks.
+  New custom triggers need explicit ancestor-coordinate dependencies: a plain
+  mapToItem() call does not track animated geometry for native input masks.
+- Native glass uses documented BackgroundEffect.blurRegion on IslandWindow only,
+  guarded by Config.backgroundBlurEnabled. Blur conservative rounded body/pill
+  regions, never shoulder cutouts, transparent canvas, frame, or dismissal window.
+  ScreenFrameWindow deliberately has no BackgroundEffect. No compositor-wide
+  forced blur rules. Suspend blur during geometry motion via surfaceSettled;
+  the fallback tint stays identical and native frost returns when stationary.
+  Keep the canvas fixed with surfaceShadowExtent for bounded
+  panel shadow; this is not a change to tuned notch dimensions.
+- Calendar tiles retain fixed cell metrics and use calendarTileGap/Radius with
+  GlassSurface. Press changes only face depth. Date marker and overflow stay in
+  the header; weekly bands overlay the gaps in aligned lanes, with square ends
+  for week/month continuation and rounded real endpoints. Saved goal colors are
+  data; new calendarGoalColors defaults must never recolor existing goals.
 - Preserve true circular clipping via ClippingRectangle, async image loading and
   a stable decoded image size during movement. A normal rounded Rectangle with
   clip:true does not clip circularly. Rings handle zero, one and invalid values.
@@ -134,13 +189,23 @@
   Prefer real native peaks, otherwise explicitly label the equalizer decorative.
   Capture/graph updates stop on close/pause; the backdrop loader unloads at collapse.
   Keep the faint halo local and behind the artwork/ring, with room for its blur.
-  Keep the black top gradient bounded to the header. Anchor the graph baseline to
+  Keep the dark top gradient bounded to the header. Anchor the graph baseline to
   the panel bottom; the shared silhouette clips it to the lower rounded corners.
 - Pause is exactly MprisPlaybackState.Paused, never !playing. Artwork gets the
   clipped black 0.30 overlay; its ready image stays at opacity 1. Pause bars are
   white #FFFFFF, the ring remains outside dimming, and accentPrimary is exactly
-  #9D00FF. Other foregrounds use semantic purple roles; surfaces stay black and
+  #9665E8. Other foregrounds use semantic Violet Haze roles; surfaces stay dark and
   song art retains its colors. No icon fonts or emoji dependencies.
+- For every UI change, inspect the full affected surface, including icons,
+  labels, indicators, borders, padding and interactive states. Fix neighboring
+  alignment/overflow issues found by the audit. Verify normal size and a smaller
+  available size or different display scale; do not check only the named control.
+- Use Theme.focusOutline/focusSurface/selectionSurface for restrained focus and
+  selection styling. Preserve the exact accentPrimary #9665E8 for accent roles.
+- The Niri config lives outside QP. docs/niri-calendar.kdl is an opt-in example:
+  validate it and provide the exact binding, never change the external config
+  without authorization. Distinguish IPC/Qt fixture tests from physical key presses;
+  the user confirmed the installed chord works before the Violet Haze restyle.
 - Keep visual/animation tokens in Theme and preferences in Config. Keep new code
   proportional to the project; avoid widget registries or speculative frameworks.
 - Bootstrap with `touch .qmlls.ini` and `quickshell --path .`. Validate QML edits

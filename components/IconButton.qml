@@ -11,7 +11,7 @@ TextButton {
     required property string actionName
     property string tooltipText: ""
     property color glyphColor: Theme.accentForeground
-    property color glyphHoverColor: Theme.accentPrimary
+    property color glyphHoverColor: Theme.textPrimary
     text: actionName
     Accessible.name: actionName
     implicitWidth: Theme.controlIconButtonSize
@@ -30,10 +30,10 @@ TextButton {
             contentItem: SharedText {
                 text: root.tooltipText
             }
-            background: Rectangle {
-                color: Theme.surfaceBackground
+            background: GlassSurface {
+                fillColor: Theme.tooltipSurface
                 radius: Theme.controlRadius
-                border.color: Theme.accentMuted
+                raised: false
             }
         }
     }
@@ -46,6 +46,11 @@ TextButton {
                 if (root.glyph === "pause")
                     return Theme.pauseIcon;
                 return root.hovered ? root.glyphHoverColor : root.glyphColor;
+            }
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.hoverFeedbackDuration
+                }
             }
             opacity: root.down ? Theme.controlGlyphPressedOpacity : root.hovered ? 1 :
                                                                                    Theme.controlGlyphIdleOpacity

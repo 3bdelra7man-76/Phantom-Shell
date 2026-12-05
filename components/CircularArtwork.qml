@@ -20,11 +20,12 @@ ClippingRectangle {
     color: Theme.artworkFallback
     antialiasing: true
 
-    SharedText {
+    PlaybackIcon {
         anchors.centerIn: parent
-        text: "♪"
+        icon: "music"
         color: Theme.artworkGlyph
-        font.pixelSize: Math.round(Theme.fallbackFontSize * root.iconScale)
+        width: Theme.fallbackFontSize * root.iconScale
+        height: width
         visible: !root.ready || artwork.opacity < 1
         opacity: 1 - pausedPresentation.opacity
     }

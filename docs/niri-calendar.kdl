@@ -1,0 +1,7 @@
+// Example only: paste this binding inside your existing binds block.
+// Mod follows your compositor setting (Super in the current desktop session).
+binds {
+    Mod+Alt+C repeat=false allow-inhibiting=false {
+        spawn "quickshell" "ipc" "--path" "/home/phantom/QP" "call" "calendar" "toggle";
+    }
+}

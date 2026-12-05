@@ -12,7 +12,7 @@ Item {
     required property string trackTitle
     required property real headerHeight
     required property real shoulderWidth
-    readonly property string sourceKind: artwork.status === Image.Ready ? "artwork" : "black"
+    readonly property string sourceKind: artwork.status === Image.Ready ? "artwork" : "tinted-glass"
     readonly property string graphMode: graph.mode
 
     // MPRIS supplies cover art, not a playable Spotify Canvas/video URL.

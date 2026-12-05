@@ -15,6 +15,8 @@ Item {
             return "M16 5 H19 V19 H16 Z M5 5 L15 12 L5 19 Z";
         case "play":
             return "M8 5 L20 12 L8 19 Z";
+        case "music":
+            return "M9 4 L21 2 V16 C21 21 14 22 14 18 C14 15 17 14 19 15 V7 L11 9 V19 C11 24 4 24 4 20 C4 17 7 16 9 17 Z";
         case "pause":
             return "M6 5 H10 V19 H6 Z M14 5 H18 V19 H14 Z";
         case "stop":

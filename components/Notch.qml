@@ -7,7 +7,7 @@ Item {
 
     default property alias content: contentContainer.data
     readonly property alias contentItem: contentContainer
-    property color color: Theme.surfaceBackground
+    property color color: Theme.panelBackground
     property real minimumHeight: Theme.notchHeight
     property real horizontalPadding: Theme.notchHorizontalPadding
     property real verticalPadding: Theme.notchVerticalPadding
@@ -35,10 +35,9 @@ Item {
     implicitHeight: Math.max(minimumHeight, contentContainer.implicitHeight + verticalPadding * 2,
                              shoulderDepth + bottomCornerRadius)
 
-    Rectangle {
+    Item {
         id: paintLayer
         anchors.fill: parent
-        color: root.color
         visible: backdrop.active
         Loader {
             id: backdrop
@@ -58,13 +57,13 @@ Item {
         smooth: true
     }
 
-    // Black underlay joins the fixed frame across the changing top connectors.
+    // Opaque frame underlay joins the fixed top connectors; never blur it.
     // The open outline still leaves the notch body attached to the screen.
     Rectangle {
         x: (root.width - width) / 2
         width: root.outlineSpan
         height: Theme.screenFrameWidth
-        color: root.color
+        color: Theme.screenFrameFill
     }
 
     Shape {

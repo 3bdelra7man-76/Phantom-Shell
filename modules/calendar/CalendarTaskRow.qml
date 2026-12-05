@@ -17,12 +17,12 @@ Item {
     signal editRequested
     signal deleteRequested
     signal saveRequested
-    signal cancelRequested
     signal draftEdited(string text)
     implicitHeight: Theme.calendarTaskHeight
 
     Rectangle {
         anchors.fill: parent
+        radius: Theme.calendarSurfaceRadius
         color: Theme.calendarHoverTint
         opacity: rowHover.hovered ? 1 : 0
         Behavior on opacity {
@@ -42,25 +42,20 @@ Item {
         height: 1
         color: Theme.calendarSeparator
     }
-    IconButton {
+    TaskCheckbox {
         id: checkbox
         x: Theme.calendarRowPadding
         anchors.verticalCenter: parent.verticalCenter
         width: Theme.calendarActionSize
         height: width
-        glyph: root.completed ? "checked" : "unchecked"
-        glyphColor: root.completed ? Theme.accentPrimary : Theme.calendarMutedText
-        glyphHoverColor: Theme.accentForeground
-        actionName: root.completed ? "Reopen task" : "Complete task"
-        Accessible.role: Accessible.CheckBox
-        Accessible.checkable: true
-        Accessible.checked: root.completed
+        completed: root.completed
         onClicked: root.toggleRequested()
     }
     SharedText {
         id: title
         x: checkbox.x + checkbox.width + Theme.controlGap
         anchors.verticalCenter: parent.verticalCenter
+        height: Theme.calendarActionSize
         width: Math.max(0, editButton.x - x - Theme.controlGap)
         visible: !root.editing
         text: root.taskText
@@ -86,10 +81,6 @@ Item {
             Accessible.name: "Edit task"
             onTextEdited: root.draftEdited(text)
             onAccepted: root.saveRequested()
-            Keys.onEscapePressed: event => {
-                root.cancelRequested();
-                event.accepted = true;
-            }
         }
         onLoaded: Qt.callLater(function () {
             const editor = editorLoader.item as SharedTextField;
@@ -105,7 +96,9 @@ Item {
             parent: title
             visible: true
             delay: Theme.tooltipDelay
-            width: Theme.calendarTooltipWidth
+            width: Math.min(Theme.calendarTooltipWidth, root.width - Theme.calendarRowPadding * 2)
+            x: Math.min(0, title.width - width)
+            margins: Theme.calendarPadding
             contentItem: SharedText {
                 text: root.taskText
                 font.pixelSize: Theme.calendarFontSize
@@ -114,10 +107,10 @@ Item {
                 // Qt's default unlimited line count: show the complete title.
                 maximumLineCount: 2147483647
             }
-            background: Rectangle {
-                color: Theme.calendarSurface
+            background: GlassSurface {
+                fillColor: Theme.tooltipSurface
                 radius: Theme.calendarSurfaceRadius
-                border.color: Theme.calendarSeparator
+                raised: false
             }
         }
     }

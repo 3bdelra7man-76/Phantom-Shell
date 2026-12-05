@@ -14,14 +14,24 @@ Item {
     required property var goals
     signal dateSelected(string date)
     readonly property string firstDate: Dates.gridStart(monthDate)
-    readonly property real weekHeight: (height - Theme.calendarWeekdayHeight) / 6
+    readonly property int weekCount: 6
+    readonly property real weekHeight: (height - Theme.calendarWeekdayHeight) / weekCount
+    readonly property real tileAreaTop: Theme.calendarWeekdayHeight + Theme.calendarTileGap / 2
+    readonly property real tileAreaHeight: Math.max(0, height - Theme.calendarWeekdayHeight
+                                                    - Theme.calendarTileGap)
     readonly property real dayWidth: width / 7
-    readonly property int visibleLanes: Math.max(1, Math.min(Theme.calendarMaxBands, Math.floor((weekHeight
-                                                                                                 - Theme.calendarDayHeaderHeight)
+    readonly property int visibleLanes: Math.max(0, Math.min(Theme.calendarMaxBands, Math.floor((weekHeight
+                                                                                                 - Theme.calendarDayHeaderHeight
+                                                                                                 - Theme.calendarTileGap
+                                                                                                 - Theme.calendarBandBottomInset
+                                                                                                 + Theme.calendarBandGap)
                                                                                                 / (Theme.calendarBandHeight
                                                                                                    + Theme.calendarBandGap))))
     property real _monthOpacity: 1
-    implicitHeight: Theme.calendarGridMinimumHeight
+    // Keep at least one range lane readable; small viewports scroll the grid
+    // rather than squeezing every band out of a six-row month.
+    implicitHeight: Math.max(Theme.calendarGridMinimumHeight, Theme.calendarWeekdayHeight
+                             + Theme.calendarMinimumTileHeight * weekCount)
     opacity: _monthOpacity
     onMonthDateChanged: monthFade.restart()
     NumberAnimation {
@@ -40,7 +50,8 @@ Item {
                 required property int index
                 width: root.dayWidth
                 height: Theme.calendarWeekdayHeight
-                horizontalAlignment: Text.AlignHCenter
+                horizontalAlignment: Text.AlignLeft
+                leftPadding: Theme.calendarCellPadding + Theme.calendarTileGap / 2
                 color: Theme.calendarMutedText
                 text: Qt.formatDate(Dates.parse(Dates.addDays("2024-01-01", index)), "ddd")
             }
@@ -49,7 +60,7 @@ Item {
     Column {
         y: Theme.calendarWeekdayHeight
         Repeater {
-            model: 6
+            model: root.weekCount
             Item {
                 id: week
                 required property int index
@@ -70,46 +81,37 @@ Item {
                                                                                               g.startDate,
                                                                                               g.duration,
                                                                                               dateKey)).length
-                        x: index * root.dayWidth
-                        width: root.dayWidth
-                        height: week.height
+                        x: index * root.dayWidth + Theme.calendarTileGap / 2
+                        y: Theme.calendarTileGap / 2
+                        width: root.dayWidth - Theme.calendarTileGap
+                        height: week.height - Theme.calendarTileGap
                         padding: 0
                         Accessible.name: Qt.formatDate(Dates.parse(dateKey), "dddd, d MMMM yyyy") + (
                                              hiddenGoals ? ", " + hiddenGoals + " more goals" : "")
                         onClicked: root.dateSelected(dateKey)
-                        background: Rectangle {
-                            radius: Theme.calendarBandRadius
-                            color: day.dateKey === root.selectedDate ? Theme.calendarSelectedTint :
-                                                                       day.hovered
-                                                                       ? Theme.calendarHoverTint :
-                                                                         "transparent"
-                            border.color: Theme.calendarSeparator
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Theme.hoverFeedbackDuration
-                                }
-                            }
+                        background: GlassSurface {
+                            radius: Theme.calendarTileRadius
+                            fillColor: day.today ? Qt.tint(Theme.calendarTileSurface,
+                                                           Theme.calendarTodayTint) :
+                                                   Theme.calendarTileSurface
+                            hovered: day.hovered
+                            pressed: day.down
+                            selected: day.dateKey === root.selectedDate
                         }
                         contentItem: Item {
-                            Rectangle {
-                                x: Theme.calendarBandGap
-                                width: Theme.calendarDateDiameter
-                                height: width
-                                radius: width / 2
-                                color: day.today ? Theme.accentPrimary : "transparent"
-                                SharedText {
-                                    anchors.centerIn: parent
-                                    text: Number(day.dateKey.slice(-2))
-                                    color: day.today ? Theme.calendarText : day.dateKey.slice(0, 7)
-                                                       === root.monthDate.slice(0, 7)
-                                                       ? Theme.calendarText :
-                                                         Theme.calendarMutedText
-                                    font.pixelSize: Theme.timelineFontSize
-                                }
+                            SharedText {
+                                x: Theme.calendarCellPadding
+                                y: Theme.calendarCellPadding
+                                width: Math.max(implicitWidth, Theme.calendarDayNumberHeight)
+                                height: Theme.calendarDayNumberHeight
+                                text: Number(day.dateKey.slice(-2))
+                                color: day.dateKey.slice(0, 7) === root.monthDate.slice(0, 7)
+                                       ? Theme.calendarText : Theme.calendarMutedText
+                                font.pixelSize: Theme.calendarDayNumberFontSize
                             }
                             SharedText {
                                 anchors.right: parent.right
-                                anchors.rightMargin: Theme.calendarBandGap
+                                anchors.rightMargin: Theme.calendarCellPadding
                                 height: Theme.calendarDayHeaderHeight
                                 visible: day.hiddenGoals > 0
                                 text: "+" + day.hiddenGoals
@@ -125,17 +127,24 @@ Item {
                     Rectangle {
                         id: band
                         required property var modelData
-                        x: modelData.column * root.dayWidth + Theme.calendarBandGap
-                        y: Theme.calendarDayHeaderHeight + modelData.lane * (
-                               Theme.calendarBandHeight + Theme.calendarBandGap)
-                        width: modelData.span * root.dayWidth - Theme.calendarBandGap * 2
+                        x: modelData.column * root.dayWidth + Theme.calendarTileGap / 2
+                           + Theme.calendarBandInset
+
+                        y: Theme.calendarTileGap / 2 + Theme.calendarDayHeaderHeight
+                           + modelData.lane * (Theme.calendarBandHeight + Theme.calendarBandGap)
+                        width: modelData.span * root.dayWidth - Theme.calendarTileGap
+                               - Theme.calendarBandInset * 2
                         height: Theme.calendarBandHeight
                         radius: Theme.calendarBandRadius
+                        topLeftRadius: modelData.continuesBefore ? 0 : radius
+                        bottomLeftRadius: topLeftRadius
+                        topRightRadius: modelData.continuesAfter ? 0 : radius
+                        bottomRightRadius: topRightRadius
                         color: Qt.alpha(modelData.color, Theme.calendarBandOpacity)
                         SharedText {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.calendarBandGap
-                            anchors.rightMargin: Theme.calendarBandGap
+                            anchors.rightMargin: Theme.calendarCellPadding
                             text: band.modelData.name
                             color: Theme.calendarText
                             font.pixelSize: Theme.calendarBandFontSize
@@ -143,20 +152,28 @@ Item {
                         }
                     }
                 }
-                // Selection stays above bands; today has its separate number disc.
+                // Today has a quiet edge/wash; selection has the stronger edge.
                 Repeater {
                     model: 7
                     Rectangle {
                         required property int index
-                        x: index * root.dayWidth + 1
-                        y: 1
-                        width: root.dayWidth - 2
-                        height: week.height - 2
-                        radius: Theme.calendarBandRadius
+                        x: index * root.dayWidth + Theme.calendarTileGap / 2
+                           + Theme.calendarDateOutlineWidth / 2
+                        y: Theme.calendarTileGap / 2 + Theme.calendarDateOutlineWidth / 2
+                        width: root.dayWidth - Theme.calendarTileGap
+                               - Theme.calendarDateOutlineWidth
+                        height: week.height - Theme.calendarTileGap - Theme.surfaceDepth
+                                - Theme.calendarDateOutlineWidth
+                        radius: Theme.calendarTileRadius
                         color: "transparent"
-                        border.width: 2
+                        border.width: Dates.addDays(week.startDate, index) === root.selectedDate
+                                      ? Theme.calendarDateOutlineWidth :
+                                        Theme.calendarTodayOutlineWidth
                         border.color: Dates.addDays(week.startDate, index) === root.selectedDate
-                                      ? Theme.accentForeground : "transparent"
+                                      ? Theme.accentForeground : Dates.addDays(week.startDate,
+                                                                               index)
+                                        === root.todayDate ? Theme.calendarTodayBorder :
+                                                             "transparent"
                         Behavior on border.color {
                             ColorAnimation {
                                 duration: Theme.hoverFeedbackDuration
