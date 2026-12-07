@@ -96,6 +96,8 @@ Metadata uses
 | `services/CalendarStore.qml` | Goal/task validation, stable IDs, range-change guards and atomic JSON persistence |
 | `services/SpotifyService.qml` | Sticky native Spotify selection, metadata, playback state and guarded commands |
 | `services/SpotifyAudioMonitor.qml` | Scoped native capture of an identified Spotify playback stream |
+| `services/VolumeService.qml`, `BrightnessMonitor.qml` | Native output volume/mute and Linux backlight change events |
+| `components/LevelOsd.qml` | Shared volume and brightness bar, level icons and readable percentage |
 | `components/SharedText.qml`, `SharedTextField.qml` | Consistent text and editable inputs |
 | `components/TextButton.qml`, `IconButton.qml`, `PlaybackIcon.qml` | Shared hand cursor, hover feedback, accessible actions and local vectors |
 | `components/TaskCheckbox.qml` | Model-bound circular checkbox with a reversible fill/checkmark animation |
@@ -120,6 +122,30 @@ state/store inputs. Quickshell generates the `qs.*` imports and singleton metada
 there are no source `qmldir` files. The standalone checklist, its panel and task
 store have been removed. Existing `tasks.json` data is left untouched and is not
 read, migrated or overwritten by the calendar.
+
+## Volume and brightness
+
+Changing volume, mute, or brightness brings up the matching bar in the notch.
+The last change starts a fresh two-second timeout. The same bar handles both
+controls and shows the measured percentage immediately as the gradient catches
+up. Muting keeps the stored level and dims the fill. The fill stops at 100% even
+when the output reports a higher volume.
+
+QP observes the **PipeWire default output** and uses `udevadm monitor` (udev,
+with coreutils `stdbuf`) for **Linux backlight device** notifications. Existing system controls
+and key bindings continue to write the settings. QP needs no volume or brightness
+write permissions. The backlight reader prefers the selected output's directly
+associated DRM backlight. For an internal connector without that association,
+it uses a single sysfs backlight if present. Set `Config.backlightDevice` to an
+explicit device basename from `/sys/class/backlight` if needed. DDC/CI-only
+displays and software dimming are outside this backlight integration.
+
+When a panel is interrupted, it keeps its state. Calendar keyboard input is
+suspended, then QP restores its editor focus on return. Niri's on-demand keyboard
+policy may require a click inside the calendar to resume typing. Opening,
+closing, or switching panels explicitly takes precedence over the OSD timeout.
+Use `Config.osdTimeout` for the hold time and the `osd*` tokens in `Theme.qml`
+for the bar geometry, colors, level thresholds, and animation timing.
 
 ## Calendar
 

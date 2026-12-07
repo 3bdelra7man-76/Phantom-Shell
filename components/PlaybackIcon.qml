@@ -7,6 +7,12 @@ Item {
 
     required property string icon
     property color color: icon === "pause" ? Theme.pauseIcon : Theme.accentForeground
+    readonly property string speaker: "M2 9 H6 L11 5 V19 L6 15 H2 Z"
+    readonly property string soundWave: "M14 8 Q19 12 14 16 L13 14.6 Q16 12 13 9.4 Z"
+    readonly property string outerWave: "M17 5 Q25 12 17 19 L16 17.5 Q22 12 16 6.5 Z"
+    readonly property string sunRays:
+        "M11 1 H13 V4 H11 Z M11 20 H13 V23 H11 Z M1 11 H4 V13 H1 Z M20 11 H23 V13 H20 Z M3.5 5 L5 3.5 L7 5.5 L5.5 7 Z M17 5.5 L19 3.5 L20.5 5 L18.5 7 Z M3.5 19 L5.5 17 L7 18.5 L5 20.5 Z M17 18.5 L18.5 17 L20.5 19 L19 20.5 Z"
+    readonly property string sunDisc: "M12 6 A6 6 0 1 0 12 18 A6 6 0 1 0 12 6 Z"
     readonly property string path: {
         switch (icon) {
         case "previous":
@@ -19,6 +25,24 @@ Item {
             return "M9 4 L21 2 V16 C21 21 14 22 14 18 C14 15 17 14 19 15 V7 L11 9 V19 C11 24 4 24 4 20 C4 17 7 16 9 17 Z";
         case "pause":
             return "M6 5 H10 V19 H6 Z M14 5 H18 V19 H14 Z";
+        case "volume-muted":
+            return speaker
+                    + " M14 9 L15.5 7.5 L18 10 L20.5 7.5 L22 9 L19.5 12 L22 15 L20.5 16.5 L18 14 L15.5 16.5 L14 15 L16.5 12 Z";
+        case "volume-zero":
+            return "M7 9 H11 L16 5 V19 L11 15 H7 Z";
+        case "volume-low":
+            return speaker + " M14 10 H16 V14 H14 Z";
+        case "volume-medium":
+            return speaker + soundWave;
+        case "volume-high":
+            return speaker + soundWave + outerWave;
+        case "brightness-low":
+            return sunDisc
+                    + " M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 Z M11 2 H13 V4 H11 Z M11 20 H13 V22 H11 Z M2 11 H4 V13 H2 Z M20 11 H22 V13 H20 Z";
+        case "brightness-medium":
+            return sunDisc + " M12 8 A4 4 0 1 0 12 16 Z" + sunRays;
+        case "brightness-high":
+            return sunDisc + sunRays;
         case "stop":
             return "M6 6 H18 V18 H6 Z";
         case "calendar":

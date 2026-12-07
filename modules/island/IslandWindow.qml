@@ -84,6 +84,7 @@ PanelWindow {
         active: root.visible && root.backingWindowVisible
         screenHeight: root.targetScreen.height
         screenPixelDensity: root.targetScreen.logicalPixelDensity
+        screenName: root.targetScreen.name
     }
 
     ScreenFrameWindow {

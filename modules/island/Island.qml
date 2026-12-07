@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.components
@@ -15,17 +16,27 @@ Item {
     required property bool active
     required property real screenHeight
     required property real screenPixelDensity
+    required property string screenName
     property string activePanel: ""
     property string _lastPanel: "music"
     property bool _calendarRequested: false
     readonly property string presentedPanel: activePanel || _lastPanel
     readonly property bool expanded: activePanel !== ""
     readonly property bool calendarOpen: activePanel === "calendar"
-    readonly property bool calendarKeyboardActive: calendarOpen || (activePanel === ""
-                                                                    && _lastPanel === "calendar" && (
-                                                                        reveal > 0 ||
-                                                                        !surfaceSettled))
+    readonly property bool calendarClosing: !expanded && _lastPanel === "calendar" && (reveal > 0 ||
+                                                                                       !surfaceSettled)
+    readonly property bool calendarKeyboardActive: !osdActive && (calendarOpen || calendarClosing)
     readonly property bool musicOpen: activePanel === "music"
+    property bool osdActive: false
+    property string _osdKind: "volume"
+    property real _osdLevel: 0
+    property bool _osdMuted: false
+    property Item _suspendedCalendarFocus: null
+    property real osdReveal: osdActive ? 1 : 0
+    readonly property real panelOpacity: 1 - osdReveal
+    readonly property real osdBarWidth: Math.min(Theme.osdTrackWidth, Math.max(0, panelBounds.width
+                                                                               - Theme.osdHorizontalPadding
+                                                                               * 2))
     readonly property alias calendarPresentation: calendarLoader.item
     readonly property alias notchSurface: notch
     readonly property alias musicPresentation: music
@@ -34,7 +45,7 @@ Item {
     readonly property bool dragging: panel.dragging
     readonly property bool compactInputEnabled: SpotifyService.available && !musicOpen
                                                 && musicReveal === 0
-    readonly property bool panelInputEnabled: expanded
+    readonly property bool panelInputEnabled: expanded && !osdActive
     readonly property real collapsedWidth: header.compactWidth + Theme.notchHorizontalPadding * 2
                                            + Theme.notchShoulderWidth * 2
     readonly property real collapsedHeight: Math.max(Theme.notchHeight, header.compactHeight
@@ -64,29 +75,37 @@ Item {
                                                                                                * Theme.calendarHeightRatio)))
     readonly property real calendarPanelHeight: Math.max(0, calendarExpandedHeight
                                                          - collapsedHeight)
+    readonly property real osdExpandedWidth: Math.max(collapsedWidth, Math.min(width,
+                                                                               Theme.osdTrackWidth
+                                                                               + 2 * (Theme.notchShoulderWidth
+                                                                                      + Theme.osdHorizontalPadding)))
+    readonly property real osdExpandedHeight: Math.max(collapsedHeight, Theme.osdTrackHeight + 2
+                                                       * Theme.osdVerticalPadding)
     readonly property real frameOpeningWidth: Math.max(collapsedWidth, musicExpandedWidth,
-                                                       calendarExpandedWidth)
-    readonly property real canvasHeight: Math.max(musicExpandedHeight, calendarExpandedHeight)
-                                         + Theme.surfaceShadowExtent
+                                                       calendarExpandedWidth, osdExpandedWidth)
+    readonly property real canvasHeight: Math.max(musicExpandedHeight, calendarExpandedHeight,
+                                                  osdExpandedHeight) + Theme.surfaceShadowExtent
     readonly property real expandedWidth: calendarOpen ? calendarExpandedWidth : musicExpandedWidth
     readonly property real expandedHeight: calendarOpen ? calendarExpandedHeight :
                                                           musicExpandedHeight
-    readonly property real targetWidth: expanded ? expandedWidth : collapsedWidth
-    readonly property real targetHeight: expanded ? expandedHeight : collapsedHeight
+    readonly property real targetWidth: osdActive ? osdExpandedWidth : expanded ? expandedWidth :
+                                                                                  collapsedWidth
+    readonly property real targetHeight: osdActive ? osdExpandedHeight : expanded ? expandedHeight :
+                                                                                    collapsedHeight
     property real surfaceWidth: targetWidth
     property real surfaceHeight: targetHeight
     readonly property bool surfaceSettled: Math.abs(surfaceWidth - targetWidth) < 0.1 && Math.abs(surfaceHeight
                                                                                                   - targetHeight)
                                            < 0.1
-    readonly property bool calendarControlsReady: calendarOpen && surfaceSettled && reveal === 1
-                                                  && musicReveal === 0 && calendarLoader.status
-                                                  === Loader.Ready
+    readonly property bool calendarControlsReady: calendarOpen && !osdActive && surfaceSettled
+                                                  && reveal === 1 && musicReveal === 0
+                                                  && calendarLoader.status === Loader.Ready
     readonly property real compactWidgetsX: width / 2 + collapsedWidth / 2
                                             - Theme.notchShoulderWidth + Theme.notchWidgetsGap
     readonly property real expandedWidgetsX: Math.min(notch.x + notch.width + Theme.notchWidgetsGap,
                                                       width - widgets.implicitWidth
                                                       - Theme.screenFrameWidth)
-    property real reveal: expanded ? 1 : 0
+    property real reveal: expanded && !osdActive ? 1 : 0
     property real musicReveal: musicOpen ? 1 : 0
     property real calendarReveal: calendarOpen ? 1 : 0
     implicitHeight: Math.max(notch.height + Theme.screenFrameWidth, widgets.y + widgets.height)
@@ -110,7 +129,7 @@ Item {
     }
     onCalendarKeyboardActiveChanged: {
         const planner = calendarLoader.item as CalendarPanel;
-        if (!calendarKeyboardActive && planner)
+        if (!calendarKeyboardActive && !calendarOpen && planner)
             planner.releaseEditors();
     }
     onCalendarControlsReadyChanged: {
@@ -119,18 +138,69 @@ Item {
     }
     function focusCalendar(): void {
         const planner = calendarLoader.item as CalendarPanel;
-        if (calendarControlsReady && planner)
+        if (!calendarControlsReady || !planner)
+            return;
+        const previous = _suspendedCalendarFocus;
+        _suspendedCalendarFocus = null;
+        if (previous && previous.visible && previous.enabled)
+            previous.forceActiveFocus();
+        else
             planner.forceActiveFocus();
     }
     function openMusic(): void {
-        if (SpotifyService.available)
+        if (SpotifyService.available) {
+            cancelOsd();
             activePanel = "music";
+        }
     }
     function toggleCalendar(): void {
+        cancelOsd();
         activePanel = activePanel === "calendar" ? "" : "calendar";
     }
     function closePanel(): void {
+        cancelOsd();
         activePanel = "";
+    }
+    function cancelOsd(): void {
+        osdTimeout.stop();
+        _suspendedCalendarFocus = null;
+        osdActive = false;
+    }
+    function showOsd(kind: string, level: real, muted: bool): void {
+        if (!active || !Number.isFinite(level) || level < 0)
+            return;
+        if (!osdActive && calendarControlsReady)
+            _suspendedCalendarFocus = root.Window.window?.activeFocusItem ?? null;
+        _osdKind = kind;
+        _osdLevel = level;
+        _osdMuted = muted;
+        osdActive = true;
+        osdTimeout.restart();
+    }
+    function invalidateOsd(kind: string): void {
+        if (osdActive && _osdKind === kind) {
+            osdTimeout.stop();
+            osdActive = false;
+        }
+    }
+    Timer {
+        id: osdTimeout
+        interval: Config.osdTimeout
+        onTriggered: root.osdActive = false
+    }
+    Connections {
+        target: VolumeService
+        function onLevelUpdated(level: real, muted: bool): void {
+            root.showOsd("volume", level, muted);
+        }
+        function onLevelUnavailable(): void {
+            root.invalidateOsd("volume");
+        }
+    }
+    BrightnessMonitor {
+        screenName: root.screenName
+        onLevelUpdated: level => root.showOsd("brightness", level, false)
+        onLevelUnavailable: root.invalidateOsd("brightness")
     }
     function musicInterpolate(from: real, to: real): real {
         return from + (to - from) * musicReveal;
@@ -158,7 +228,7 @@ Item {
         sequence: "Escape"
         context: Qt.WindowShortcut
         autoRepeat: false
-        enabled: root.calendarOpen
+        enabled: root.calendarOpen && !root.osdActive
         onActivated: root.closePanel()
     }
     Keys.onEscapePressed: event => {
@@ -200,6 +270,12 @@ Item {
             easing.type: Easing.InOutCubic
         }
     }
+    Behavior on osdReveal {
+        NumberAnimation {
+            duration: Theme.osdFadeDuration
+            easing.type: Easing.InOutCubic
+        }
+    }
 
     RectangularShadow {
         x: panelBounds.x
@@ -236,8 +312,8 @@ Item {
                         trackTitle: SpotifyService.title
                         headerHeight: root.collapsedHeight
                         shoulderWidth: notch.shoulder
-                        active: root.active && root.musicOpen
-                        opacity: root.musicReveal
+                        active: root.active && root.musicOpen && !root.osdActive
+                        opacity: root.musicReveal * root.panelOpacity
                     }
                 }
             }
@@ -251,11 +327,30 @@ Item {
         anchors.horizontalCenter: notch.horizontalCenter
         anchors.alignWhenCentered: false
         y: (root.collapsedHeight - height) / 2
+        opacity: root.panelOpacity
+        visible: opacity > 0
+    }
+
+    LevelOsd {
+        anchors.horizontalCenter: notch.horizontalCenter
+        anchors.alignWhenCentered: false
+        y: (Math.min(notch.height, root.osdExpandedHeight) - height) / 2
+        width: root.osdBarWidth
+        height: implicitHeight
+        // Fade out before rounded shoulders and corners can cross the bar.
+        opacity: root.osdReveal * Math.max(0, Math.min(1, (root.osdBarWidth / Theme.osdTrackWidth
+                                                           - Theme.contentRevealStart) / (1
+                                                                                          - Theme.contentRevealStart)))
+        visible: root.osdReveal > 0
+        kind: root._osdKind
+        level: root._osdLevel
+        muted: root._osdMuted
     }
 
     WidgetsPill {
         id: widgets
-        x: root.interpolate(root.compactWidgetsX, root.expandedWidgetsX)
+        x: root.interpolate(root.compactWidgetsX, root.expandedWidgetsX) + root.osdReveal * (
+               root.osdExpandedWidth - root.collapsedWidth) / 2
         y: Config.widgetsTopInset
 
         Item {
@@ -274,7 +369,7 @@ Item {
         blur: Theme.artworkGlowBlur
         spread: Theme.artworkGlowSpread
         color: Qt.alpha(Theme.orchidGlow, Theme.artworkGlowOpacity)
-        opacity: root.musicReveal
+        opacity: root.musicReveal * music.opacity
         visible: music.visible && opacity > 0
     }
 
@@ -290,6 +385,16 @@ Item {
         width: root.musicInterpolate(Theme.artworkDiameter, Theme.musicArtworkDiameter)
         height: width
         visible: SpotifyService.available
+        opacity: {
+            if (root.musicReveal === 0)
+                return 1;
+            // The expanded artwork is parked in its music slot during an OSD.
+            // Wait for the notch to cover that slot again before revealing it.
+            const covered = root.musicReveal === 1 ? root.contentOpacityFor(root.musicExpandedWidth,
+                                                                            root.musicExpandedHeight) :
+                                                     1;
+            return Math.min(covered, root.panelOpacity);
+        }
         artworkSource: SpotifyService.artworkSource
         progress: SpotifyService.progress
         paused: SpotifyService.paused
@@ -320,12 +425,12 @@ Item {
                                                           + Theme.musicPadding) * 2)
             // Reveal controls during the final part of geometry, without a second
             // sequential fade that delays the useful end of an otherwise fast open.
-            opacity: root.presentedPanel === "music" ? root.contentOpacityFor(
+            opacity: root.presentedPanel === "music" ? root.panelOpacity * root.contentOpacityFor(
                                                            root.musicExpandedWidth,
                                                            root.musicExpandedHeight) : 0
             visible: opacity > 0
-            enabled: root.activePanel === "music" && root.reveal === 1 && root.musicReveal === 1
-                     && root.surfaceSettled
+            enabled: root.musicOpen && !root.osdActive && root.reveal === 1 && root.musicReveal
+                     === 1 && root.surfaceSettled
             Behavior on opacity {
                 enabled: root.reveal === 1
                 NumberAnimation {
@@ -363,9 +468,12 @@ Item {
         topRightRadius: 0
         bottomLeftRadius: Math.max(0, notch.bottomRadius - outlineInset)
         bottomRightRadius: bottomLeftRadius
-        opacity: root.presentedPanel === "calendar" && calendarLoader.status === Loader.Ready
-                 ? root.contentOpacityFor(root.calendarExpandedWidth, root.calendarExpandedHeight) :
-                   0
+        opacity: {
+            if (root.presentedPanel !== "calendar" || calendarLoader.status !== Loader.Ready)
+                return 0;
+            return root.panelOpacity * root.contentOpacityFor(root.calendarExpandedWidth,
+                                                              root.calendarExpandedHeight);
+        }
         visible: opacity > 0
         Behavior on opacity {
             enabled: root.reveal === 1
@@ -420,8 +528,8 @@ Item {
     Connections {
         target: SpotifyService
         function onAvailableChanged(): void {
-            if (!SpotifyService.available && root.activePanel === "music")
-                root.closePanel();
+            if (!SpotifyService.available && root.musicOpen)
+                root.activePanel = "";
         }
     }
 }

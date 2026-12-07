@@ -77,6 +77,17 @@
   after the first target assignment and skip the opening size animation. Verify
   intermediate width/height samples as well as completion time.
   Preserve the single migrating SpotifyWidget and its single progress timer.
+- The volume/brightness OSD is a temporary Island presentation over activePanel.
+  Keep one restartable dismissal timer and one LevelOsd. Never toggle activePanel
+  to suspend it. Keep the planner loaded with its date, scroll and draft intact.
+  Suspend native keyboard focus while the bar is shown and restore the saved
+  QML focus item when calendar controls are ready. Explicit panel actions stop
+  the timer and discard pending restoration. No new native window for the OSD.
+- VolumeService observes the bound PipeWire default output and keeps mute
+  independent of level. BrightnessMonitor listens for Linux backlight uevents
+  and reads a snapshot of the selected device's sysfs range. Seed quietly on
+  startup/device change. Emit only real value changes, with no command polling
+  or brightness writes from QP. Clamp the bar fill, not the displayed percentage.
 - Keep the native canvas and static frame opening at the maximum music/calendar
   extent, independent of activePanel. Calendar width is a preferred body width
   (75% of screen); clamp the complete silhouette including shoulders to margins.

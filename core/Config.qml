@@ -13,4 +13,7 @@ Singleton {
     property int progressRefreshInterval: 1000
     // Unsupported compositors retain the same readable tinted material.
     property bool backgroundBlurEnabled: true
+    // Optional sysfs device basename for screens without a direct DRM mapping.
+    property string backlightDevice: ""
+    property int osdTimeout: 2000
 }
