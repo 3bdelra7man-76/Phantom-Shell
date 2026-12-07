@@ -191,12 +191,11 @@ Singleton {
     property real timelineTrackHeight: 3
     property real timelineThumbDiameter: 10
     property int transitionDuration: 240
-    property real osdTrackWidth: 216
-    property real osdTrackHeight: 32
-    property real osdHorizontalPadding: 18
-    property real osdVerticalPadding: 11
-    property real osdEndInset: 5
-    property real osdLabelPadding: 8
+    property real osdTrackWidth: 254
+    property real osdTrackHeight: 28
+    property real osdHorizontalPadding: 25
+    property real osdVerticalPadding: 10
+    property real osdEndInset: 15
     property real osdIconSize: 16
     property int osdFontSize: 13
     property real osdLowThreshold: 0.34
@@ -204,10 +203,12 @@ Singleton {
     property int osdFadeDuration: 120
     property int osdFillDuration: 105
     property int osdIconFadeDuration: 65
-    property real osdIconTransitionOpacity: 0.62
+    property real osdIconTransitionOpacity: 0.90
     property real osdMutedFillOpacity: 0.42
-    property color osdLabelSurface: Qt.alpha(deepBackground, 0.88)
-    property color osdTrackSurface: inkSurface
+    property color osdForeground: "#FFFFFF"
+    property color osdTrackSurface: Qt.tint(inkSurface, Qt.alpha(deepBackground, 0.30))
+    property color osdFillAccent: Qt.tint(accentPrimary, Qt.alpha(deepViolet, 0.37))
+    property color osdFillHighlight: Qt.tint(accentForeground, Qt.alpha(deepViolet, 0.55))
     readonly property Gradient osdFillGradient: Gradient {
         orientation: Gradient.Horizontal
         GradientStop {
@@ -216,11 +217,11 @@ Singleton {
         }
         GradientStop {
             position: 0.74
-            color: root.accentPrimary
+            color: root.osdFillAccent
         }
         GradientStop {
             position: 1
-            color: Qt.tint(root.accentPrimary, Qt.alpha(root.accentForeground, 0.58))
+            color: root.osdFillHighlight
         }
     }
     property real contentRevealStart: 0.65

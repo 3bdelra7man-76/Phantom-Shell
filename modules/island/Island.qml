@@ -100,8 +100,10 @@ Item {
     readonly property bool calendarControlsReady: calendarOpen && !osdActive && surfaceSettled
                                                   && reveal === 1 && musicReveal === 0
                                                   && calendarLoader.status === Loader.Ready
-    readonly property real compactWidgetsX: width / 2 + collapsedWidth / 2
-                                            - Theme.notchShoulderWidth + Theme.notchWidgetsGap
+    // Follow the live body edge so the pill keeps its clearance while the
+    // OSD fades and the wider notch is still moving.
+    readonly property real compactWidgetsX: notch.x + notch.width - notch.shoulder
+                                            + Theme.notchWidgetsGap
     readonly property real expandedWidgetsX: Math.min(notch.x + notch.width + Theme.notchWidgetsGap,
                                                       width - widgets.implicitWidth
                                                       - Theme.screenFrameWidth)
@@ -349,8 +351,7 @@ Item {
 
     WidgetsPill {
         id: widgets
-        x: root.interpolate(root.compactWidgetsX, root.expandedWidgetsX) + root.osdReveal * (
-               root.osdExpandedWidth - root.collapsedWidth) / 2
+        x: root.interpolate(root.compactWidgetsX, root.expandedWidgetsX)
         y: Config.widgetsTopInset
 
         Item {

@@ -130,6 +130,8 @@ The last change starts a fresh two-second timeout. The same bar handles both
 controls and shows the measured percentage immediately as the gradient catches
 up. Muting keeps the stored level and dims the fill. The fill stops at 100% even
 when the output reports a higher volume.
+The icon and percentage sit directly on the bar in white. A subdued violet
+gradient maintains contrast as the fill passes under either end.
 
 QP observes the **PipeWire default output** and uses `udevadm monitor` (udev,
 with coreutils `stdbuf`) for **Linux backlight device** notifications. Existing system controls

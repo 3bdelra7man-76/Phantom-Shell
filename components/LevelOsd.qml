@@ -63,37 +63,29 @@ Item {
         border.color: Theme.surfaceHighlight
     }
 
-    // Dark wells keep the same foreground contrast as the moving fill passes
-    // through either end. Neither changes position with the level.
-    Rectangle {
+    // The subdued fill carries contrast as it moves beneath the white glyphs.
+    PlaybackIcon {
+        id: glyphIcon
         x: Theme.osdEndInset
         anchors.verticalCenter: parent.verticalCenter
-        width: height
-        height: parent.height - Theme.osdEndInset * 2
-        radius: height / 2
-        color: Theme.osdLabelSurface
-        PlaybackIcon {
-            id: glyphIcon
-            anchors.centerIn: parent
-            width: Theme.osdIconSize
-            height: width
-            icon: root.glyph
-            color: Theme.textPrimary
-            Behavior on icon {
-                SequentialAnimation {
-                    NumberAnimation {
-                        target: glyphIcon
-                        property: "opacity"
-                        to: Theme.osdIconTransitionOpacity
-                        duration: Theme.osdIconFadeDuration
-                    }
-                    PropertyAction {}
-                    NumberAnimation {
-                        target: glyphIcon
-                        property: "opacity"
-                        to: 1
-                        duration: Theme.osdIconFadeDuration
-                    }
+        width: Theme.osdIconSize
+        height: width
+        icon: root.glyph
+        color: Theme.osdForeground
+        Behavior on icon {
+            SequentialAnimation {
+                NumberAnimation {
+                    target: glyphIcon
+                    property: "opacity"
+                    to: Theme.osdIconTransitionOpacity
+                    duration: Theme.osdIconFadeDuration
+                }
+                PropertyAction {}
+                NumberAnimation {
+                    target: glyphIcon
+                    property: "opacity"
+                    to: 1
+                    duration: Theme.osdIconFadeDuration
                 }
             }
         }
@@ -103,21 +95,17 @@ Item {
         font: label.font
         text: "100%"
     }
-    Rectangle {
+    SharedText {
+        id: label
         anchors.right: parent.right
         anchors.rightMargin: Theme.osdEndInset
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(labelSpace.advanceWidth, label.implicitWidth) + Theme.osdLabelPadding * 2
-        height: parent.height - Theme.osdEndInset * 2
-        radius: height / 2
-        color: Theme.osdLabelSurface
-        SharedText {
-            id: label
-            anchors.fill: parent
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: Theme.osdFontSize
-            font.weight: Font.Medium
-            text: root.percentage
-        }
+        width: Math.max(labelSpace.advanceWidth, implicitWidth)
+        height: parent.height
+        horizontalAlignment: Text.AlignRight
+        color: Theme.osdForeground
+        font.pixelSize: Theme.osdFontSize
+        font.weight: Font.Medium
+        text: root.percentage
     }
 }
