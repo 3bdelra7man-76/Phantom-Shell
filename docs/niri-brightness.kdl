@@ -1,0 +1,11 @@
+// Replace the existing brightness key bindings inside your binds block.
+// Use the connector hosting QP. For a device override, add its sysfs basename
+// after "up" and "down", matching Config.backlightDevice.
+binds {
+    XF86MonBrightnessUp allow-when-locked=true {
+        spawn "sh" "/home/phantom/QP/scripts/step-backlight.sh" "eDP-1" "up";
+    }
+    XF86MonBrightnessDown allow-when-locked=true {
+        spawn "sh" "/home/phantom/QP/scripts/step-backlight.sh" "eDP-1" "down";
+    }
+}

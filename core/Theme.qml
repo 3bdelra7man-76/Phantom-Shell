@@ -207,6 +207,13 @@ Singleton {
     property int osdIconFadeDuration: 65
     property real osdIconTransitionOpacity: 0.90
     property real osdMutedFillOpacity: 0.42
+    property real osdMicrophoneWidth: 172
+    property real osdMicrophoneGap: 9
+    property int osdMicrophoneSlashDuration: 150
+    property int osdMicrophoneGlowRiseDuration: 90
+    property int osdMicrophoneGlowFallDuration: 210
+    property real osdMicrophoneGlowExtent: 7
+    property color osdMicrophoneGlow: Qt.alpha(accentForeground, 0.27)
     property color osdForeground: "#FFFFFF"
     property color osdTrackSurface: Qt.tint(inkSurface, Qt.alpha(deepBackground, 0.30))
     property color osdFillAccent: Qt.tint(accentPrimary, Qt.alpha(deepViolet, 0.37))

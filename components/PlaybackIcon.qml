@@ -43,6 +43,10 @@ Item {
             return sunDisc + " M12 8 A4 4 0 1 0 12 16 Z" + sunRays;
         case "brightness-high":
             return sunDisc + sunRays;
+        case "microphone":
+            return "M12 2 A4 4 0 0 0 8 6 V11 A4 4 0 0 0 16 11 V6 A4 4 0 0 0 12 2 Z M4 10 H6 V11 A6 6 0 0 0 18 11 V10 H20 V11 A8 8 0 0 1 13 18.94 V21 H16 V23 H8 V21 H11 V18.94 A8 8 0 0 1 4 11 Z";
+        case "microphone-slash":
+            return "M3 2 L22 21 L20.5 22.5 L1.5 3.5 Z";
         case "stop":
             return "M6 6 H18 V18 H6 Z";
         case "calendar":

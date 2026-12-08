@@ -10,6 +10,7 @@ Item {
     required property bool muted
     readonly property real fraction: Math.max(0, Math.min(1, level))
     property real _animatedFraction: fraction
+    // Text shows the confirmed system level. Only the fill interpolates.
     readonly property string levelText: String(Math.round(level * 100))
     readonly property string percentage: levelText + "%"
     readonly property string glyph: {

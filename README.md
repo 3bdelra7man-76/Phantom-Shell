@@ -96,8 +96,8 @@ Metadata uses
 | `services/CalendarStore.qml` | Goal/task validation, stable IDs, range-change guards and atomic JSON persistence |
 | `services/SpotifyService.qml` | Sticky native Spotify selection, metadata, playback state and guarded commands |
 | `services/SpotifyAudioMonitor.qml` | Scoped native capture of an identified Spotify playback stream |
-| `services/VolumeService.qml`, `BrightnessMonitor.qml` | Native output volume/mute and Linux backlight change events |
-| `components/LevelOsd.qml` | Shared volume and brightness bar, level icons and readable percentage |
+| `services/VolumeService.qml`, `BrightnessMonitor.qml` | Native output level/mute, microphone mute and Linux backlight change events |
+| `components/LevelOsd.qml`, `MicrophoneOsd.qml` | Shared volume/brightness bar and compact microphone status |
 | `components/SharedText.qml`, `SharedTextField.qml` | Consistent text and editable inputs |
 | `components/TextButton.qml`, `IconButton.qml`, `PlaybackIcon.qml` | Shared hand cursor, hover feedback, accessible actions and local vectors |
 | `components/TaskCheckbox.qml` | Model-bound circular checkbox with a reversible fill/checkmark animation |
@@ -123,7 +123,7 @@ there are no source `qmldir` files. The standalone checklist, its panel and task
 store have been removed. Existing `tasks.json` data is left untouched and is not
 read, migrated or overwritten by the calendar.
 
-## Volume and brightness
+## System indicators
 
 Changing volume, mute, or brightness brings up the matching bar in the notch.
 The last change starts a fresh two-second timeout. The same bar handles both
@@ -136,21 +136,40 @@ three digits. A subdued violet gradient maintains contrast as the fill passes
 under either end. The OSD scales the compact shoulder contour to its own height
 while preserving the track and notch widths.
 
-QP observes the **PipeWire default output** and uses `udevadm monitor` (udev,
-with coreutils `stdbuf`) for **Linux backlight device** notifications. Existing system controls
-and key bindings continue to write the settings. QP needs no volume or brightness
-write permissions. The backlight reader prefers the selected output's directly
+Muting or unmuting the **PipeWire default input** shows a white microphone
+with an animated slash and a brief lavender pulse. The microphone key and other
+controls that change the default source mute use the same indication. Startup
+and device selection seed the state silently.
+
+QP observes the **PipeWire default output and input** and uses `udevadm monitor`
+(udev, with coreutils `stdbuf`) for **Linux backlight device** notifications.
+The shell only reads these system values. The backlight reader prefers the selected output's directly
 associated DRM backlight. For an internal connector without that association,
 it uses a single sysfs backlight if present. Set `Config.backlightDevice` to an
 explicit device basename from `/sys/class/backlight` if needed. DDC/CI-only
 displays and software dimming are outside this backlight integration.
 
+For discrete brightness keys, replace the existing Niri brightness bindings
+with the two lines below. The helper requires `brightnessctl` and `flock`
+(util-linux). Use your connector name from `niri msg outputs`; if you set
+`Config.backlightDevice`, pass the same basename after `up` or `down`.
+
+```kdl
+XF86MonBrightnessUp allow-when-locked=true { spawn "sh" "/home/phantom/QP/scripts/step-backlight.sh" "eDP-1" "up"; }
+XF86MonBrightnessDown allow-when-locked=true { spawn "sh" "/home/phantom/QP/scripts/step-backlight.sh" "eDP-1" "down"; }
+```
+
+Each key press writes the next five-point target once. QP displays the
+confirmed reading immediately and animates the fill independently. Other
+brightness controls still show the measured percentage, including off-grid
+values. A binding that fades the hardware level, such as iNiR's default,
+continues to produce intermediate readings.
+
 When a panel is interrupted, it keeps its state. Calendar keyboard input is
-suspended, then QP restores its editor focus on return. Niri's on-demand keyboard
-policy may require a click inside the calendar to resume typing. Opening,
+suspended, then QP restores native and editor focus on return. Opening,
 closing, or switching panels explicitly takes precedence over the OSD timeout.
 Use `Config.osdTimeout` for the hold time and the `osd*` tokens in `Theme.qml`
-for the bar geometry, colors, level thresholds, and animation timing.
+for bar geometry, colors, level thresholds, and microphone pulse timing.
 
 ## Calendar
 
@@ -256,14 +275,11 @@ and all its tasks; unrelated goals remain intact.
 One Escape closes the calendar from the grid, task input/editor, goal form,
 checkbox or action button. It follows the same closing action as outside dismissal.
 Uncommitted drafts are discarded; committed changes keep saving in the store.
-The island window requests `WlrKeyboardFocus.OnDemand` only while calendar is
-active and while it closes; `None` is restored at the end of the animation.
-The expanded pointer region clears as closing begins. No Exclusive keyboard focus is used.
-**On Niri, click inside the calendar to acquire native keyboard focus before
-using the keyboard.** QML selects the appropriate editor within that window.
-Closing releases keyboard focus after the animation; switching to music releases
-it immediately. Calendar/task drafts are
-not committed until their save/add action.
+The island window requests `WlrKeyboardFocus.Exclusive` while the open calendar
+is visible, so Niri sends Escape and typing to it immediately after the chord.
+Dismissal releases native focus as the closing animation starts. Switching
+panels or showing an OSD releases focus too. Calendar and task drafts are
+committed through their save/add actions.
 
 ## Calendar storage
 
@@ -367,8 +383,8 @@ catcher is below it on the same output. Its passive TapHandler waits for release
 next click reaches the desktop. Inside clicks and a seek drag released outside
 do not dismiss. The native mask follows the animated solid body and compact
 artwork, with transparent shoulder cutouts/gaps passing through. Only the catcher
-intentionally covers the screen while open. Calendar closes release keyboard
-focus after the closing animation. The frame and unused canvas remain click-through and reserve
+intentionally covers the screen while open. Closing the calendar releases keyboard
+focus immediately. The frame and unused canvas remain click-through and reserve
 no desktop work area. Enabled buttons use a hand, fields an I-beam, and seeking
 a horizontal drag cursor. Floating music icon backgrounds remain transparent.
 
@@ -574,8 +590,8 @@ must not disturb personal playback or write real calendar data.
 - **Disabled music action:** check native player capabilities and duration.
 - **Calendar shortcut:** add the Niri binding above; QP does not modify external
   compositor configuration. Check `quickshell ipc --path /home/phantom/QP show`.
-- **Calendar typing/Escape:** on Niri first click inside the calendar to focus it.
-  Save/add commits a draft; one Escape dismisses the whole calendar from any editor.
+- **Calendar typing/Escape:** the shortcut gives the calendar keyboard focus.
+  Save/add commits a draft. One Escape dismisses the whole calendar from any editor.
 - **Calendar load/save error:** keep the data file, resolve the reported problem,
   and Retry. Pending unsaved changes remain in memory; avoid restarting first.
 - **Unexpected font:** install Sharphy or configure its licensed URL/family above.

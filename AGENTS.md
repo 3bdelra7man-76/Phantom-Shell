@@ -77,17 +77,21 @@
   after the first target assignment and skip the opening size animation. Verify
   intermediate width/height samples as well as completion time.
   Preserve the single migrating SpotifyWidget and its single progress timer.
-- The volume/brightness OSD is a temporary Island presentation over activePanel.
-  Keep one restartable dismissal timer and one LevelOsd. Never toggle activePanel
+- Volume, brightness and microphone OSDs are temporary Island presentations over
+  activePanel. Keep one restartable dismissal timer, a shared LevelOsd for bars
+  and one MicrophoneOsd for mute status. Never toggle activePanel
   to suspend it. Keep the planner loaded with its date, scroll and draft intact.
   Suspend native keyboard focus while the bar is shown and restore the saved
   QML focus item when calendar controls are ready. Explicit panel actions stop
   the timer and discard pending restoration. No new native window for the OSD.
-- VolumeService observes the bound PipeWire default output and keeps mute
-  independent of level. BrightnessMonitor listens for Linux backlight uevents
+- VolumeService observes the PipeWire default output and input, seeds each
+  device silently and keeps both mute states independent of output level.
+  BrightnessMonitor listens for Linux backlight uevents
   and reads a snapshot of the selected device's sysfs range. Seed quietly on
   startup/device change. Emit only real value changes, with no command polling
-  or brightness writes from QP. Clamp the bar fill, not the displayed percentage.
+  or brightness writes from the shell. The opt-in Niri key helper writes a
+  single five-point target; display the confirmed sample immediately and
+  animate only the fill. Keep percentages from external controls unquantized.
 - Keep the native canvas and static frame opening at the maximum music/calendar
   extent, independent of activePanel. Calendar width is a preferred body width
   (75% of screen); clamp the complete silhouette including shoulders to margins.
@@ -147,10 +151,11 @@
   TextButton, including IconButton. Custom triggers must set the same cursor.
   SharedTextField keeps an I-beam; PlaybackTimeline keeps its horizontal drag
   cursor. Hover handlers must not steal clicks, selection or drag grabs.
-- IslandWindow requests WlrKeyboardFocus.OnDemand for active/closing calendar;
-  calendarKeyboardActive retains it through the close animation, then uses None.
-  Switching to music uses None immediately. No Exclusive focus. Niri needs a
-  click inside the island for native focus; QML forceActiveFocus selects its editor.
+- IslandWindow requests WlrKeyboardFocus.Exclusive only for the visible,
+  open calendar so the Niri shortcut works from any focused app. Use None
+  as soon as dismissal, switching or an OSD starts. Keep cleanup of calendar
+  drafts tied to the presentation lifetime. QML forceActiveFocus selects the
+  planner or restores its parked editor after the OSD.
 - Keep one periodic 1Hz progress Timer in Island for both presentation states,
   stopped when hidden/paused/unsupported. Quickshell position/length are seconds.
   Emit documented positionChanged() for local extrapolation; no command/D-Bus
@@ -160,7 +165,7 @@
   Consume the first complete outside click, then unmap immediately on closing.
   Wait for release so the compositor's pointer grab ends before unmapping.
   Use a passive TapHandler (DragThreshold) in the catcher: exclusive MouseArea
-  grabs are canceled when the OnDemand editor deactivates, losing its first click.
+  grabs can lose the first outside click during a keyboard-focus change.
   Inside controls do not dismiss. A timeline pointer grab owns release outside,
   so it completes the seek without closing. Guard commits by player/track key.
 - Use implicit sizes and Row for content placement; do not mix competing anchors
@@ -213,8 +218,9 @@
   available size or different display scale; do not check only the named control.
 - Use Theme.focusOutline/focusSurface/selectionSurface for restrained focus and
   selection styling. Preserve the exact accentPrimary #9665E8 for accent roles.
-- The Niri config lives outside QP. docs/niri-calendar.kdl is an opt-in example:
-  validate it and provide the exact binding, never change the external config
+- The Niri config lives outside QP. docs/niri-calendar.kdl and
+  docs/niri-brightness.kdl are opt-in examples. Validate them and provide the
+  exact bindings, never change the external config
   without authorization. Distinguish IPC/Qt fixture tests from physical key presses;
   the user confirmed the installed chord works before the Violet Haze restyle.
 - Keep visual/animation tokens in Theme and preferences in Config. Keep new code

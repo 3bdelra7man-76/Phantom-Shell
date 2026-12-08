@@ -23,8 +23,10 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "qp-island"
-    WlrLayershell.keyboardFocus: island.calendarKeyboardActive ? WlrKeyboardFocus.OnDemand :
-                                                                 WlrKeyboardFocus.None
+    // OnDemand requires a pointer click on Niri. A visible calendar owns
+    // keyboard input from the moment its shortcut opens it.
+    WlrLayershell.keyboardFocus: island.calendarOpen && !island.osdActive
+                                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     // Conservative, rounded regions stay wholly INSIDE the painted silhouette.
     // Omit the concave shoulder cutouts and the unused fixed-size canvas.

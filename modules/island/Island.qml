@@ -25,7 +25,7 @@ Item {
     readonly property bool calendarOpen: activePanel === "calendar"
     readonly property bool calendarClosing: !expanded && _lastPanel === "calendar" && (reveal > 0 ||
                                                                                        !surfaceSettled)
-    readonly property bool calendarKeyboardActive: !osdActive && (calendarOpen || calendarClosing)
+    readonly property bool calendarPresentationActive: calendarOpen || calendarClosing
     readonly property bool musicOpen: activePanel === "music"
     property bool osdActive: false
     property string _osdKind: "volume"
@@ -38,8 +38,9 @@ Item {
     // Preserve the tuned track and silhouette widths. The wider shoulder
     // uses some of the padding between the shoulder tip and the bar.
     readonly property real osdSideInset: Theme.notchShoulderWidth + Theme.osdHorizontalPadding
-    readonly property real osdBarWidth: Math.min(Theme.osdTrackWidth, Math.max(0, surfaceWidth - 2
-                                                                               * osdSideInset))
+    readonly property bool microphoneOsd: _osdKind === "microphone"
+    readonly property real osdContentWidth: microphoneOsd ? Theme.osdMicrophoneWidth :
+                                                            Theme.osdTrackWidth
     readonly property alias calendarPresentation: calendarLoader.item
     readonly property alias notchSurface: notch
     readonly property alias musicPresentation: music
@@ -79,8 +80,8 @@ Item {
     readonly property real calendarPanelHeight: Math.max(0, calendarExpandedHeight
                                                          - collapsedHeight)
     readonly property real osdExpandedWidth: Math.max(collapsedWidth, Math.min(width,
-                                                                               Theme.osdTrackWidth
-                                                                               + 2 * osdSideInset))
+                                                                               osdContentWidth + 2
+                                                                               * osdSideInset))
     readonly property real osdExpandedHeight: Math.max(collapsedHeight, Theme.osdTrackHeight + 2
                                                        * Theme.osdVerticalPadding)
     // Scale both axes together from the top-edge centerline. The shared
@@ -88,7 +89,10 @@ Item {
     readonly property real osdShoulderScale: osdExpandedHeight / collapsedHeight
     readonly property real shoulderScale: 1 + (osdShoulderScale - 1) * osdShapeReveal
     readonly property real frameOpeningWidth: Math.max(collapsedWidth, musicExpandedWidth,
-                                                       calendarExpandedWidth, osdExpandedWidth)
+                                                       calendarExpandedWidth, Math.min(width,
+                                                                                       Math.max(Theme.osdTrackWidth,
+                                                                                                Theme.osdMicrophoneWidth)
+                                                                                       + 2 * osdSideInset))
     readonly property real canvasHeight: Math.max(musicExpandedHeight, calendarExpandedHeight,
                                                   osdExpandedHeight) + Theme.surfaceShadowExtent
     readonly property real expandedWidth: calendarOpen ? calendarExpandedWidth : musicExpandedWidth
@@ -123,21 +127,19 @@ Item {
             _lastPanel = activePanel;
     }
     onCalendarOpenChanged: {
-        if (calendarOpen)
-            _calendarRequested = true;
-        if (calendarOpen)
-            root.forceActiveFocus();
+        // Keep Escape available while the planner loads. Closing moves QML
+        // focus out of the editor and the window releases native focus.
+        root.forceActiveFocus();
+        if (!calendarOpen)
+            return;
+        _calendarRequested = true;
         const planner = calendarLoader.item as CalendarPanel;
-        if (planner && calendarOpen)
+        if (planner)
             planner.resetToToday();
-        else if (activePanel === "")
-            // End the editor's input-method session while the window still has
-            // keyboard focus; the native focus lease ends after the animation.
-            root.forceActiveFocus();
     }
-    onCalendarKeyboardActiveChanged: {
+    onCalendarPresentationActiveChanged: {
         const planner = calendarLoader.item as CalendarPanel;
-        if (!calendarKeyboardActive && !calendarOpen && planner)
+        if (!calendarPresentationActive && planner)
             planner.releaseEditors();
     }
     onCalendarControlsReadyChanged: {
@@ -183,6 +185,8 @@ Item {
         _osdLevel = level;
         _osdMuted = muted;
         osdActive = true;
+        if (microphoneOsd)
+            microphoneStatus.pulse();
         osdTimeout.restart();
     }
     function invalidateOsd(kind: string): void {
@@ -203,6 +207,12 @@ Item {
         }
         function onLevelUnavailable(): void {
             root.invalidateOsd("volume");
+        }
+        function onMicrophoneMuteUpdated(muted: bool): void {
+            root.showOsd("microphone", 0, muted);
+        }
+        function onMicrophoneUnavailable(): void {
+            root.invalidateOsd("microphone");
         }
     }
     BrightnessMonitor {
@@ -347,20 +357,33 @@ Item {
         visible: opacity > 0
     }
 
-    LevelOsd {
+    Item {
         anchors.horizontalCenter: notch.horizontalCenter
         anchors.alignWhenCentered: false
         y: (Math.min(notch.height, root.osdExpandedHeight) - height) / 2
-        width: root.osdBarWidth
-        height: implicitHeight
-        // Fade out before rounded shoulders and corners can cross the bar.
-        opacity: root.osdReveal * Math.max(0, Math.min(1, (root.osdBarWidth / Theme.osdTrackWidth
+        width: Math.min(root.osdContentWidth, Math.max(0, root.surfaceWidth - 2
+                                                       * root.osdSideInset))
+
+        height: Theme.osdTrackHeight
+        // Fade out before rounded shoulders and corners can cross the content.
+        opacity: root.osdReveal * Math.max(0, Math.min(1, (width / root.osdContentWidth
                                                            - Theme.contentRevealStart) / (1
                                                                                           - Theme.contentRevealStart)))
         visible: root.osdReveal > 0
-        kind: root._osdKind
-        level: root._osdLevel
-        muted: root._osdMuted
+
+        LevelOsd {
+            anchors.fill: parent
+            visible: !root.microphoneOsd
+            kind: root.microphoneOsd ? "volume" : root._osdKind
+            level: root._osdLevel
+            muted: root._osdMuted
+        }
+        MicrophoneOsd {
+            id: microphoneStatus
+            anchors.fill: parent
+            visible: root.microphoneOsd
+            muted: root.microphoneOsd && root._osdMuted
+        }
     }
 
     WidgetsPill {
