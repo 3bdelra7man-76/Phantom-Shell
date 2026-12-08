@@ -10,7 +10,8 @@ Item {
     required property bool muted
     readonly property real fraction: Math.max(0, Math.min(1, level))
     property real _animatedFraction: fraction
-    readonly property string percentage: Math.round(level * 100) + "%"
+    readonly property string levelText: String(Math.round(level * 100))
+    readonly property string percentage: levelText + "%"
     readonly property string glyph: {
         if (kind === "volume") {
             if (muted)
@@ -91,21 +92,31 @@ Item {
         }
     }
     TextMetrics {
-        id: labelSpace
-        font: label.font
-        text: "100%"
+        id: numberSpace
+        font: number.font
+        text: "100"
     }
     SharedText {
-        id: label
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.osdEndInset
+        id: number
+        anchors.right: percent.left
+        anchors.rightMargin: Theme.osdPercentGap
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(labelSpace.advanceWidth, implicitWidth)
+        width: Math.max(numberSpace.advanceWidth, implicitWidth)
         height: parent.height
         horizontalAlignment: Text.AlignRight
         color: Theme.osdForeground
         font.pixelSize: Theme.osdFontSize
-        font.weight: Font.Medium
-        text: root.percentage
+        font.weight: Font.Bold
+        text: root.levelText
+    }
+    SharedText {
+        id: percent
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.osdEndInset
+        anchors.baseline: number.baseline
+        color: Theme.osdForeground
+        font.pixelSize: Theme.osdPercentFontSize
+        font.weight: Font.Normal
+        text: "%"
     }
 }

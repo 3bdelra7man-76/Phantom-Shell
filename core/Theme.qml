@@ -197,7 +197,9 @@ Singleton {
     property real osdVerticalPadding: 10
     property real osdEndInset: 15
     property real osdIconSize: 16
-    property int osdFontSize: 13
+    property int osdFontSize: 14
+    property int osdPercentFontSize: Math.round(osdFontSize * 0.72)
+    property real osdPercentGap: 2
     property real osdLowThreshold: 0.34
     property real osdHighThreshold: 0.67
     property int osdFadeDuration: 120

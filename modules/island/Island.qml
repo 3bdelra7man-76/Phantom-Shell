@@ -33,10 +33,13 @@ Item {
     property bool _osdMuted: false
     property Item _suspendedCalendarFocus: null
     property real osdReveal: osdActive ? 1 : 0
+    property real osdShapeReveal: osdActive ? 1 : 0
     readonly property real panelOpacity: 1 - osdReveal
-    readonly property real osdBarWidth: Math.min(Theme.osdTrackWidth, Math.max(0, panelBounds.width
-                                                                               - Theme.osdHorizontalPadding
-                                                                               * 2))
+    // Preserve the tuned track and silhouette widths. The wider shoulder
+    // uses some of the padding between the shoulder tip and the bar.
+    readonly property real osdSideInset: Theme.notchShoulderWidth + Theme.osdHorizontalPadding
+    readonly property real osdBarWidth: Math.min(Theme.osdTrackWidth, Math.max(0, surfaceWidth - 2
+                                                                               * osdSideInset))
     readonly property alias calendarPresentation: calendarLoader.item
     readonly property alias notchSurface: notch
     readonly property alias musicPresentation: music
@@ -77,10 +80,13 @@ Item {
                                                          - collapsedHeight)
     readonly property real osdExpandedWidth: Math.max(collapsedWidth, Math.min(width,
                                                                                Theme.osdTrackWidth
-                                                                               + 2 * (Theme.notchShoulderWidth
-                                                                                      + Theme.osdHorizontalPadding)))
+                                                                               + 2 * osdSideInset))
     readonly property real osdExpandedHeight: Math.max(collapsedHeight, Theme.osdTrackHeight + 2
                                                        * Theme.osdVerticalPadding)
+    // Scale both axes together from the top-edge centerline. The shared
+    // control-point ratio then preserves the compact shoulder's sweep.
+    readonly property real osdShoulderScale: osdExpandedHeight / collapsedHeight
+    readonly property real shoulderScale: 1 + (osdShoulderScale - 1) * osdShapeReveal
     readonly property real frameOpeningWidth: Math.max(collapsedWidth, musicExpandedWidth,
                                                        calendarExpandedWidth, osdExpandedWidth)
     readonly property real canvasHeight: Math.max(musicExpandedHeight, calendarExpandedHeight,
@@ -278,6 +284,12 @@ Item {
             easing.type: Easing.InOutCubic
         }
     }
+    Behavior on osdShapeReveal {
+        NumberAnimation {
+            duration: Theme.transitionDuration
+            easing.type: Easing.InOutCubic
+        }
+    }
 
     RectangularShadow {
         x: panelBounds.x
@@ -296,8 +308,10 @@ Item {
         anchors.alignWhenCentered: false
         width: root.surfaceWidth
         height: root.surfaceHeight
-        shoulderWidth: root.interpolate(Theme.notchShoulderWidth, Theme.musicShoulderWidth)
-        shoulderHeight: root.interpolate(Theme.notchShoulderHeight, Theme.musicShoulderHeight)
+        shoulderWidth: root.interpolate(Theme.notchShoulderWidth * root.shoulderScale,
+                                        Theme.musicShoulderWidth)
+        shoulderHeight: root.interpolate(topInset + (Theme.notchShoulderHeight - topInset)
+                                         * root.shoulderScale, Theme.musicShoulderHeight)
         shoulderCurve: root.interpolate(Theme.notchShoulderCurve, Theme.musicShoulderCurve)
         outlineSpan: root.frameOpeningWidth
         backgroundActive: true
